@@ -32,6 +32,8 @@ export const useFlameSensor = () => {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: 1,
+    refetchInterval: (query) => !query.state.data?.timeStamp && !query.state.data?._id &&
+      (!query.state.data?.status || query.state.data.status === 'UNKNOWN') ? 30_000 : false,
   });
 
   // risk_level is now the single source of truth for "is this dangerous?"

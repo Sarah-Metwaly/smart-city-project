@@ -53,12 +53,13 @@ const fetchIncidents = async (endpoint: string): Promise<IncidentData> => {
  * @param endpoint - The target API route for a specific page context
  */
 
-export const useIncidents = (endpoint: string = "/api/v1/incidents/DailyIncidents") => {
+export const useIncidents = (endpoint: string = "/api/v1/incidents/DailyIncidents", recoverWhenEmpty = false) => {
     console.log("Hook is running with endpoint:", endpoint);
-  const { data, isLoading, isError } = useQuery<IncidentData>({
+  const { data, isLoading, isError, isSuccess } = useQuery<IncidentData>({
     queryKey: ['Incidents', endpoint],
     queryFn: () => fetchIncidents(endpoint),
-    staleTime: 0, 
+    staleTime: 0,
+    refetchInterval: (query) => recoverWhenEmpty && !query.state.data?.data?.length ? 30_000 : false,
   });
 
   
@@ -67,6 +68,7 @@ export const useIncidents = (endpoint: string = "/api/v1/incidents/DailyIncident
     Incidents: data?.data || [],
     isLoading,
     isError,
+    isSuccess,
    
   };
 };

@@ -64,13 +64,19 @@ export interface FlameSensorData {
 }
 
 export const useActivePower = () => {
-  const { reading: LDRData, isLoading: isLDRLoading } = useLightSystem();
+  const { reading: LDRData, hasData: hasLightReading, isLoading: isLDRLoading } = useLightSystem();
   const { data: airQualityData, isLoading: isAQLoading, isError: isAQError } = useAirQuality();
   const { flameSensorData, isLoading: isFlameLoading } = useFlameSensor();
 
   const LDRValue = LDRData?.power ?? 0;
   const DHT11Value = airQualityData?.dht11;
   const MQResponse = airQualityData?.mq135;
+
+  const hasFlameReading = !!(flameSensorData?._id || flameSensorData?.timeStamp ||
+    (flameSensorData?.status && flameSensorData.status !== 'UNKNOWN'));
+  const hasPowerReading = (hasLightReading && LDRData?.power != null) ||
+    DHT11Value?.reported?.power != null || MQResponse?.reported?.power != null ||
+    (hasFlameReading && flameSensorData?.power != null);
 
   const TotalPower = parseFloat(
     (
@@ -88,6 +94,9 @@ export const useActivePower = () => {
 
   return {
     LDRData,
+    hasLightReading,
+    hasPowerReading,
+    hasFlameReading,
     LDRValue,
     DHT11Value,
     MQResponse,

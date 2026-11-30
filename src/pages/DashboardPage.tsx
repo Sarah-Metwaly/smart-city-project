@@ -81,14 +81,11 @@ function CityModelPanel() {
       <span className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 border-b-2 border-l-2 border-cyan-400/50 rounded-bl-sm" />
       <span className="pointer-events-none absolute bottom-3 right-3 h-4 w-4 border-b-2 border-r-2 border-cyan-400/50 rounded-br-sm" />
 
-      {/* Top chrome: live feed label + REC indicator */}
+      {/* Digital twin header */}
       <div className="relative z-10 flex items-center justify-between px-4 sm:px-5 pt-3 sm:pt-4 text-[10px] sm:text-[11px] tracking-[0.2em] text-cyan-300/70 shrink-0">
         <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-          LIVE FEED · CAM 01
-        </span>
-        <span className="flex items-center gap-1.5 text-red-400">
-          REC <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+          3D CITY MODEL
         </span>
       </div>
 

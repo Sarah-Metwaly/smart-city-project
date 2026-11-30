@@ -35,7 +35,7 @@ const fetchtrend = async() : Promise<TrendData> =>{
      return res.data.data;
 }
 
-export const useTotalData = () => {
+export const useTotalData = (recoverWhenEmpty = false) => {
   const { 
     data: Total,    
     isLoading: isTotalLoading, 
@@ -43,6 +43,7 @@ export const useTotalData = () => {
    } = useQuery<TotalData>({
     queryKey: ["TotalData"],
     queryFn: fetchtotal,
+    refetchInterval: (query) => recoverWhenEmpty && !query.state.data ? 30_000 : false,
   });
 
   const { 

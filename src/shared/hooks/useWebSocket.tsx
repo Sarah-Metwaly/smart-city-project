@@ -135,7 +135,8 @@ import {
 } from '../../features/air-quality/services/airQuality.mappers';
 
 const AIR_QUALITY_TOPICS = new Set(['mq135', 'bmp180', 'dht11']);
-const SUMMARY_KEYS = ['weeklySummary', 'TotalData'];
+const SUMMARY_KEYS = ['weeklySummary', 'TotalData', 'Trend'];
+const INCIDENT_SUMMARY_KEYS = ['weeklyTrend', 'dangerZones'];
 
 const useWebSocket = () => {
   const queryClient = useQueryClient();
@@ -172,7 +173,7 @@ const useWebSocket = () => {
           setActiveIncidents(data);
           const formattedPayload = { status: 'success', length: data.length, data };
           queryClient.setQueryData(['ActiveAlerts'], formattedPayload);
-          queryClient.setQueryData(['Incidents', '/api/v1/incidents/DailyIncidents'], formattedPayload);
+          invalidate(['Incidents', ...INCIDENT_SUMMARY_KEYS]);
           return;
         }
 
@@ -188,8 +189,7 @@ const useWebSocket = () => {
             const targetId = data?._id || data?.incidentId;
             if (targetId) removeIncident(targetId);
           }
-          invalidate(['ActiveAlerts']);
-          invalidate(['Incidents']);
+          invalidate(['ActiveAlerts', 'Incidents', ...INCIDENT_SUMMARY_KEYS]);
           return;
         }
 
@@ -197,7 +197,7 @@ const useWebSocket = () => {
         if (AIR_QUALITY_TOPICS.has(topic)) {
           queryClient.setQueryData<SensorData>(['air-quality'], (old) => {
             const base: SensorData = old ?? {
-              mq135: toMQ135Data(undefined as any),
+              mq135: toMQ135Data(),
               bmp180: toBMP180Data(undefined),
               dht11: toDHT11Data(undefined),
             };

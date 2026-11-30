@@ -122,14 +122,12 @@
 import { Thermometer } from 'lucide-react';
 import { useAirQuality } from '../../air-quality/hooks/useAirQuality';
 import {
-  getCoStatus,
   getCo2Status,
   getHumidityStatus,
-  getPressureStatus,
   getAQIColor,
   getAQIMarkerLeft,
 } from '../../air-quality/helpers';
-import type { AQStatus } from '../../air-quality/types/airQuality';
+import { SampleBadge } from './SampleBadge';
 
 const statusColor: Record<string, string> = {
   normal: 'bg-emerald-400',
@@ -138,80 +136,31 @@ const statusColor: Record<string, string> = {
   stable: 'bg-aman-blue',
 };
 
-const statusTextColor: Record<string, string> = {
-  normal: 'text-emerald-400',
-  warning: 'text-amber-500',
-  danger: 'text-red-500',
-  stable: 'text-aman-blue',
-};
-
-const STATUS_PRIORITY: Record<AQStatus, number> = {
-  danger: 3,
-  warning: 2,
-  stable: 1,
-  normal: 0,
-};
-
-function worstStatus(statuses: AQStatus[]): AQStatus {
-  return statuses.reduce((worst, s) =>
-    STATUS_PRIORITY[s] > STATUS_PRIORITY[worst] ? s : worst
-  , 'normal' as AQStatus);
-}
-
 interface Reading {
   label: string;
   value: string;
   percent: number;
   barClassName: string;
   aqiColor?: string;
+  sample: boolean;
 }
 
 export function EnvironmentalPanel() {
-  const { data, isLoading } = useAirQuality();
-
-  const hasFullData = !!data?.mq135 && !!data?.bmp180 && !!data?.dht11;
-  const showError = !hasFullData && !isLoading;
-
-  const overallStatus: AQStatus = hasFullData
-    ? worstStatus([
-        getCoStatus(data!.mq135.co),
-        getCo2Status(data!.mq135.co2),
-        getHumidityStatus(data!.dht11.humidity),
-        getPressureStatus(data!.bmp180.pressure),
-      ])
-    : 'normal';
-
-  const readings: Reading[] = hasFullData
-    ? [
-        {
-          label: 'TEMPERATURE',
-          value: `${data!.dht11.temperature}°C`,
-          percent: Math.min(100, Math.max(0, (data!.dht11.temperature / 50) * 100)),
-          barClassName: statusColor.normal,
-        },
-        {
-          label: 'AIR QUALITY',
-          value: `AQI ${data!.mq135.aqi}`,
-          percent: parseFloat(getAQIMarkerLeft(data!.mq135.aqi)),
-          barClassName: '',
-          aqiColor: getAQIColor(data!.mq135.aqi),
-        },
-        {
-          label: 'HUMIDITY',
-          value: `${data!.dht11.humidity}%`,
-          percent: data!.dht11.humidity,
-          barClassName: statusColor[getHumidityStatus(data!.dht11.humidity)],
-        },
-        {
-          label: 'CO2',
-          value: `${data!.mq135.co2} ppm`,
-          percent: Math.min(100, (data!.mq135.co2 / 2000) * 100),
-          barClassName: statusColor[getCo2Status(data!.mq135.co2)],
-        },
-      ]
-    : [];
-
-  const statusLabel = overallStatus.toUpperCase();
+  const { data } = useAirQuality();
+  const dht = data?.dht11.reported;
+  const mq = data?.mq135.reported;
+  const temperature = dht?.temperature ?? 24;
+  const humidity = dht?.humidity ?? 49;
+  const aqi = mq?.aqi ?? 42;
+  const co2 = mq?.co2 ?? 510;
+  const readings: Reading[] = [
+    { label: 'TEMPERATURE', value: `${temperature}°C`, percent: Math.min(100, Math.max(0, temperature * 2)), barClassName: statusColor.normal, sample: dht?.temperature == null },
+    { label: 'AIR QUALITY', value: `AQI ${aqi}`, percent: parseFloat(getAQIMarkerLeft(aqi)), barClassName: '', aqiColor: getAQIColor(aqi), sample: mq?.aqi == null },
+    { label: 'HUMIDITY', value: `${humidity}%`, percent: Math.min(100, Math.max(0, humidity)), barClassName: statusColor[getHumidityStatus(humidity)], sample: dht?.humidity == null },
+    { label: 'CO2', value: `${co2} ppm`, percent: Math.min(100, Math.max(0, co2 / 20)), barClassName: statusColor[getCo2Status(co2)], sample: mq?.co2 == null },
+  ];
+  const showSamples = readings.some((reading) => reading.sample);
+  const showMixed = showSamples && readings.some((reading) => !reading.sample);
 
   return (
     <div className="relative h-full flex flex-col rounded-xl border border-aman-teal bg-aman-dark px-3 sm:px-4 py-3 sm:py-3.5 overflow-hidden">
@@ -227,27 +176,14 @@ export function EnvironmentalPanel() {
             ENVIRONMENTAL
           </span>
         </div>
-        <span
-          className={`flex items-center gap-1.5 text-[10px] sm:text-[11px] tracking-wider shrink-0 ${
-            statusTextColor[overallStatus] ?? 'text-emerald-400'
-          }`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${statusColor[overallStatus] ?? 'bg-emerald-400'}`} />
-          {statusLabel}
-        </span>
+        {showSamples && <SampleBadge mixed={showMixed} />}
       </div>
 
-      {isLoading && <p className="text-[12px] text-aman-blue">Loading...</p>}
-      {showError && <p className="text-[12px] text-red-500">Failed to load environmental data.</p>}
-
-      {!isLoading && !showError && (
-        // grid بدل flex+scroll — كل reading بياخد مساحة متساوية، مفيش scrollbar خالص
-        <div className="flex-1 min-h-0 grid grid-rows-4 gap-2 sm:gap-2.5">
-          {readings.map((reading) => (
-            <ReadingRow key={reading.label} reading={reading} />
-          ))}
-        </div>
-      )}
+      <div className="flex-1 min-h-0 grid grid-rows-4 gap-2 sm:gap-2.5">
+        {readings.map((reading) => (
+          <ReadingRow key={reading.label} reading={reading} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -257,7 +193,7 @@ function ReadingRow({ reading }: { reading: Reading }) {
     <div className="flex flex-col justify-center min-w-0">
       <div className="flex items-center justify-between mb-1.5 gap-2">
         <span className="text-[10px] sm:text-[11px] tracking-wide text-aman-light truncate">{reading.label}</span>
-        <span className="text-[12px] sm:text-[13px] font-medium text-amber-500 shrink-0 tabular-nums">{reading.value}</span>
+        <span className="text-[12px] sm:text-[13px] font-medium text-amber-500 shrink-0 tabular-nums">{reading.sample && <span className="mr-1 text-[8px] uppercase text-amber-300">Sample</span>}{reading.value}</span>
       </div>
       <div className="h-1 rounded-full bg-aman-teal overflow-hidden">
         <div

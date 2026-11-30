@@ -1,6 +1,16 @@
 import { AlertTriangle } from 'lucide-react';
 import { useIncidents } from '../../../shared/hooks/useIncidentTable';
 import type { Incident } from '../../../shared/hooks/useIncidentTable';
+import { useLiveIncidentStore } from '../../../store/useLiveIncidentStore';
+import { SampleBadge } from './SampleBadge';
+
+type IncidentPreview = Pick<Incident, 'incidentId' | 'status' | 'priority' | 'type'> & { location: { name?: string } };
+
+const sampleIncidents: IncidentPreview[] = [
+  { incidentId: 'DEMO-01', status: 'ACTIVE', priority: 'MEDIUM', type: 'HIGH_HUMIDITY', location: { name: 'Example zone A' } },
+  { incidentId: 'DEMO-02', status: 'ACTIVE', priority: 'HIGH', type: 'FIRE_DETECTION', location: { name: 'Example zone B' } },
+  { incidentId: 'DEMO-03', status: 'RESOLVED', priority: 'LOW', type: 'ENERGY_ANOMALY', location: { name: 'Example zone C' } },
+];
 
 type Severity = 'high' | 'med' | 'low';
 
@@ -27,14 +37,18 @@ function formatType(type: string): string {
 }
 
 export function ActiveIncidentsPanel() {
-  const { Incidents, isLoading, isError } = useIncidents('/api/v1/incidents/DailyIncidents');
+  const { Incidents, isSuccess } = useIncidents(undefined, true);
+  const live = useLiveIncidentStore((state) => state.activeIncidents);
+  const records = new Map<string, IncidentPreview>(Incidents.map((incident) => [incident.incidentId, incident]));
+  for (const incident of live) records.set(incident.incidentId, incident);
 
-  const active   = Incidents.filter((i) => i.status === 'ACTIVE').length;
-  const critical = Incidents.filter((i) => i.priority === 'HIGH').length;
-  const resolved = Incidents.filter((i) => i.status === 'RESOLVED').length;
+  const showSample = records.size === 0;
+  const displayed = showSample ? sampleIncidents : [...records.values()];
+  const active = displayed.filter((i) => i.status === 'ACTIVE').length;
+  const critical = displayed.filter((i) => i.priority === 'HIGH').length;
+  const resolved = displayed.filter((i) => i.status === 'RESOLVED').length;
 
-  // show only active incidents in the list, most recent first
-  const activeIncidents = Incidents
+  const activeIncidents = displayed
     .filter((i) => i.status === 'ACTIVE')
     .slice(0, 5);
 
@@ -53,10 +67,7 @@ export function ActiveIncidentsPanel() {
             ACTIVE INCIDENTS
           </span>
         </div>
-        <span className="flex items-center gap-1.5 text-[10px] sm:text-[11px] tracking-wider text-red-500 shrink-0">
-          <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-          LIVE
-        </span>
+        {showSample && <SampleBadge />}
       </div>
 
       {/* Stats row */}
@@ -68,20 +79,10 @@ export function ActiveIncidentsPanel() {
 
       {/* Incident list */}
       <div className="flex flex-col gap-2 overflow-y-auto min-h-0">
-        {isLoading && (
-          <p className="text-[12px] text-aman-blue">Loading incidents...</p>
-        )}
-
-        {isError && (
-          <p className="text-[12px] text-red-500">Failed to load incidents.</p>
-        )}
-
-        {!isLoading && !isError && activeIncidents.length === 0 && (
-          <p className="text-[12px] text-aman-blue">No active incidents.</p>
-        )}
-
+        {showSample && isSuccess && <p className="text-[11px] text-aman-blue">No incidents reported in this feed.</p>}
+        {activeIncidents.length === 0 && <p className="text-[12px] text-aman-blue">No active incidents.</p>}
         {activeIncidents.map((incident) => (
-          <IncidentRow key={incident._id} incident={incident} />
+          <IncidentRow key={incident.incidentId} incident={incident} />
         ))}
       </div>
     </div>
@@ -97,9 +98,9 @@ function Stat({ label, value, className }: { label: string; value: number; class
   );
 }
 
-function IncidentRow({ incident }: { incident: Incident }) {
+function IncidentRow({ incident }: { incident: IncidentPreview }) {
   const badge = SEVERITY_STYLES[toSeverity(incident.priority)];
-  const title = `${formatType(incident.type)} · ${incident.location.name}`;
+  const title = `${formatType(incident.type)} · ${incident.location.name ?? 'Location unavailable'}`;
 
   return (
     <div className="rounded-lg bg-aman-teal px-3 py-2 min-w-0">

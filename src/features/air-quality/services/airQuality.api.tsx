@@ -20,15 +20,19 @@ const getDHT11Latest = async () => {
 };
 
 export async function fetchAirQuality(): Promise<SensorData> {
-  const [mq135Res, bmp180Res, dht11Res] = await Promise.all([
+  const [mq135Res, bmp180Res, dht11Res] = await Promise.allSettled([
     getMQ135Latest(),
     getBMP180Latest(),
     getDHT11Latest(),
   ]);
 
+  if (mq135Res.status === 'rejected' && bmp180Res.status === 'rejected' && dht11Res.status === 'rejected') {
+    throw mq135Res.reason;
+  }
+
   return {
-    mq135: toMQ135Data(mq135Res),
-    bmp180: toBMP180Data(bmp180Res),
-    dht11: toDHT11Data(dht11Res),
+    mq135: toMQ135Data(mq135Res.status === 'fulfilled' ? mq135Res.value : undefined),
+    bmp180: toBMP180Data(bmp180Res.status === 'fulfilled' ? bmp180Res.value : undefined),
+    dht11: toDHT11Data(dht11Res.status === 'fulfilled' ? dht11Res.value : undefined),
   };
 }

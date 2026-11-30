@@ -8,6 +8,7 @@ export interface MQ135Data {
   aqi: number;
   aqiLevel: string;
   power: number;
+  reported?: { aqi?: number; co2?: number; power?: number };
 }
 
 export interface BMP180Data {
@@ -22,6 +23,7 @@ export interface DHT11Data {
   power: number;
   status: string;
   timeStamp: string;
+  reported?: { temperature?: number; humidity?: number; power?: number };
 }
 
 export interface SensorData {

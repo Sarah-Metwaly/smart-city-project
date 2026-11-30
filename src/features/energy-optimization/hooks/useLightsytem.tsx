@@ -24,11 +24,12 @@ export const useLightSystem = () => {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: 1,
+    refetchInterval: (query) => !query.state.data?.sensor_id && query.state.data?.status !== 'ON' && query.state.data?.status !== 'FAULTY' ? 30_000 : false,
   });
 
   const isLightsOn = data?.status === 'ON';
   const isFaulty = data?.status === 'FAULTY';
-  const hasData = !!data;
+  const hasData = !!data?.sensor_id || data?.status === 'ON' || data?.status === 'FAULTY';
 
   return { reading: data, isLightsOn, isFaulty, hasData, isLoading, isError };
 };

@@ -1,5 +1,12 @@
 import { MapPin } from 'lucide-react';
 import { useDangerZones } from '../../../shared/hooks/useDangerZones';
+import { SampleBadge } from './SampleBadge';
+
+const sampleZones = [
+  { zone: 'Example zone A', percentage: 76 },
+  { zone: 'Example zone B', percentage: 54 },
+  { zone: 'Example zone C', percentage: 28 },
+];
 
 /**
  * DangerZonesPanel
@@ -24,8 +31,9 @@ function riskTextColor(risk: number): string {
 }
 
 export function DangerZonesPanel() {
-  const { data, isLoading, isError } = useDangerZones();
-  const zones = data ?? [];
+  const { data } = useDangerZones(undefined, true);
+  const showSample = !data?.length;
+  const zones = showSample ? sampleZones : data;
 
   return (
     <div className="h-full flex flex-col rounded-xl border border-aman-teal bg-aman-dark px-4 py-3.5 overflow-hidden">
@@ -39,36 +47,24 @@ export function DangerZonesPanel() {
             DANGER ZONES
           </span>
         </div>
-        <span className="flex items-center gap-1.5 text-[11px] tracking-wider text-amber-500">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-          MONITORING
-        </span>
+        {showSample && <SampleBadge />}
       </div>
 
-      {isLoading && (
-        <p className="text-[12px] text-aman-blue">Loading...</p>
-      )}
-      {isError && (
-        <p className="text-[12px] text-red-500">Failed to load danger zones.</p>
-      )}
-
-      {!isLoading && !isError && (
-        <div
-          className="
-            flex-1 flex flex-col gap-2.5 overflow-y-auto min-h-0 pr-1
-            [&::-webkit-scrollbar]:w-1.5
-            [&::-webkit-scrollbar-track]:bg-transparent
-            [&::-webkit-scrollbar-thumb]:bg-aman-teal
-            [&::-webkit-scrollbar-thumb]:rounded-full
-            hover:[&::-webkit-scrollbar-thumb]:bg-aman-blue/60
-          "
-          style={{ scrollbarWidth: 'thin', scrollbarColor: '#1A8A80 transparent' }}
-        >
-          {zones.map((zone) => (
-            <ZoneRow key={zone.zone} name={zone.zone} risk={zone.percentage} />
-          ))}
-        </div>
-      )}
+      <div
+        className="
+          flex-1 flex flex-col gap-2.5 overflow-y-auto min-h-0 pr-1
+          [&::-webkit-scrollbar]:w-1.5
+          [&::-webkit-scrollbar-track]:bg-transparent
+          [&::-webkit-scrollbar-thumb]:bg-aman-teal
+          [&::-webkit-scrollbar-thumb]:rounded-full
+          hover:[&::-webkit-scrollbar-thumb]:bg-aman-blue/60
+        "
+        style={{ scrollbarWidth: 'thin', scrollbarColor: '#1A8A80 transparent' }}
+      >
+        {zones?.map((zone) => (
+          <ZoneRow key={zone.zone} name={zone.zone} risk={zone.percentage} />
+        ))}
+      </div>
     </div>
   );
 }

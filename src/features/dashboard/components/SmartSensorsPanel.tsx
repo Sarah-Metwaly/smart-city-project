@@ -1,49 +1,33 @@
 import { Zap } from 'lucide-react';
 import { useFlameSensor } from '../../fire-department/hooks/useFlame';
 import { useActivePower } from '../../energy-optimization/hooks/useActivePower';
+import { SampleBadge } from './SampleBadge';
 
 const SmartSensorPanel = () => {
   const {
     LDRData,
+    hasLightReading,
+    hasFlameReading,
     DHT11Value,
     MQResponse,
-    getPercent,
-    TotalPower,
-    isLoading,
-    isError,
   } = useActivePower();
   const { flameSensorData } = useFlameSensor();
 
-  const sensors = [
-    {
-      id: 0,
-      label: 'LDR',
-      realValue: LDRData?.power ?? 0,
-      value: getPercent(LDRData?.power ?? 0),
-      color: '#14B8A6',
-    },
-    {
-      id: 1,
-      label: 'DHT11',
-      realValue: DHT11Value?.power ?? 0,
-      value: getPercent(DHT11Value?.power ?? 0),
-      color: '#3B82F6',
-    },
-    {
-      id: 2,
-      label: 'MQ',
-      realValue: MQResponse?.power ?? 0,
-      value: getPercent(MQResponse?.power ?? 0),
-      color: '#F59E0B',
-    },
-    {
-      id: 3,
-      label: 'Flame',
-      realValue: flameSensorData?.power ?? 0,
-      value: getPercent(flameSensorData?.power ?? 0),
-      color: '#FACC15',
-    },
+  const inputs = [
+    { label: 'LDR', power: hasLightReading ? LDRData?.power : undefined, example: 0.52, color: '#14B8A6' },
+    { label: 'DHT11', power: DHT11Value?.reported?.power, example: 0.18, color: '#3B82F6' },
+    { label: 'MQ', power: MQResponse?.reported?.power, example: 0.78, color: '#F59E0B' },
+    { label: 'Flame', power: hasFlameReading ? flameSensorData?.power : undefined, example: 0.25, color: '#FACC15' },
   ];
+  const sampleCount = inputs.filter(({ power }) => power == null).length;
+  const total = inputs.reduce((sum, { power, example }) => sum + (power ?? (sampleCount === inputs.length ? example : 0)), 0);
+  const sensors = inputs.map(({ label, power, example, color }) => {
+    const displayedPower = power ?? (sampleCount === inputs.length ? example : undefined);
+    return {
+      label, color, displayedPower,
+      value: total && displayedPower != null ? Number((displayedPower / total * 100).toFixed(1)) : 0,
+    };
+  });
 
   const highest = sensors.reduce(
     (a, b) => (b.value > a.value ? b : a),
@@ -65,83 +49,72 @@ const SmartSensorPanel = () => {
             SMART SENSOR POWER
           </span>
         </div>
-        <span className="flex items-center gap-1.5 text-[10px] sm:text-[11px] tracking-wider text-emerald-400 shrink-0">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          LIVE
-        </span>
+        {sampleCount === inputs.length && <SampleBadge />}
+        {sampleCount > 0 && sampleCount < inputs.length && <span className="shrink-0 text-[9px] uppercase text-aman-blue">Partial data</span>}
       </div>
 
-      {isLoading && <p className="text-[12px] text-aman-blue">Loading...</p>}
-      {isError && (
-        <p className="text-[12px] text-red-500">Failed to load sensor data.</p>
-      )}
+      {/* Stats row */}
+      <div className="grid grid-cols-3 gap-2 mb-2 shrink-0">
+        <Stat
+          label={sampleCount > 0 && sampleCount < inputs.length ? "KNOWN LOAD" : "TOTAL"}
+          value={`${Number(total.toFixed(2))}W`}
+          className="text-aman-white"
+        />
+        <Stat
+          label="TOP LOAD"
+          value={total ? highest.label : '—'}
+          className="text-amber-500"
+        />
+        <Stat
+          label="SHARE"
+          value={`${highest.value}%`}
+          className="text-emerald-400"
+        />
+      </div>
 
-      {!isLoading && !isError && (
-        <>
-          {/* Stats row */}
-          <div className="grid grid-cols-3 gap-2 mb-2 shrink-0">
-            <Stat
-              label="TOTAL"
-              value={`${TotalPower}W`}
-              className="text-aman-white"
-            />
-            <Stat
-              label="TOP LOAD"
-              value={highest.label}
-              className="text-amber-500"
-            />
-            <Stat
-              label="SHARE"
-              value={`${highest.value}%`}
-              className="text-emerald-400"
-            />
-          </div>
+      {/* Stacked bar */}
+      <div className="flex h-1.5 w-full rounded-full overflow-hidden mb-2 bg-white/5 shrink-0">
+        {sensors.map((s) => (
+          <div
+            key={s.label}
+            className="h-full transition-all duration-300"
+            style={{ width: `${s.value}%`, backgroundColor: s.color }}
+          />
+        ))}
+      </div>
 
-          {/* Stacked bar */}
-          <div className="flex h-1.5 w-full rounded-full overflow-hidden mb-2 bg-white/5 shrink-0">
-            {sensors.map((s) => (
-              <div
-                key={s.id}
-                className="h-full transition-all duration-300"
-                style={{ width: `${s.value}%`, backgroundColor: s.color }}
+      {/* Sensor grid — single row, 4 columns */}
+      <div className="flex-1 min-h-0 grid grid-cols-4 gap-1.5 sm:gap-2">
+        {sensors.map((s) => (
+          <div
+            key={s.label}
+            className="rounded-lg bg-aman-teal/60 px-1.5 sm:px-2.5 py-1.5 flex flex-col items-center justify-center text-center gap-0.5 min-w-0"
+          >
+            <div className="flex items-center justify-center gap-1 min-w-0">
+              <span
+                className="h-1.5 w-1.5 rounded-full shrink-0"
+                style={{
+                  backgroundColor: s.color,
+                  boxShadow: `0 0 6px ${s.color}88`,
+                }}
               />
-            ))}
+              <span className="text-[7px] sm:text-[8px] tracking-wider text-aman-blue uppercase truncate">
+                {s.label}
+              </span>
+            </div>
+            <span className="text-[11px] sm:text-[13px] font-mono font-semibold text-aman-white tabular-nums truncate">
+              {s.displayedPower ?? '—'}
+              {s.displayedPower != null && <span className="text-[7px] text-aman-blue ml-0.5">W</span>}
+            </span>
+            <span
+              className="text-[9px] sm:text-[10px] font-mono font-bold tabular-nums"
+              style={{ color: s.color }}
+            >
+              {s.displayedPower == null ? 'No data' : `${s.value}%`}
+            </span>
           </div>
-
-          {/* Sensor grid — single row, 4 columns */}
-          <div className="flex-1 min-h-0 grid grid-cols-4 gap-1.5 sm:gap-2">
-            {sensors.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-lg bg-aman-teal/60 px-1.5 sm:px-2.5 py-1.5 flex flex-col items-center justify-center text-center gap-0.5 min-w-0"
-              >
-                <div className="flex items-center justify-center gap-1 min-w-0">
-                  <span
-                    className="h-1.5 w-1.5 rounded-full shrink-0"
-                    style={{
-                      backgroundColor: s.color,
-                      boxShadow: `0 0 6px ${s.color}88`,
-                    }}
-                  />
-                  <span className="text-[7px] sm:text-[8px] tracking-wider text-aman-blue uppercase truncate">
-                    {s.label}
-                  </span>
-                </div>
-                <span className="text-[11px] sm:text-[13px] font-mono font-semibold text-aman-white tabular-nums truncate">
-                  {s.realValue}
-                  <span className="text-[7px] text-aman-blue ml-0.5">W</span>
-                </span>
-                <span
-                  className="text-[9px] sm:text-[10px] font-mono font-bold tabular-nums"
-                  style={{ color: s.color }}
-                >
-                  {s.value}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+        ))}
+      </div>
     </div>
   );
 };
